@@ -1,4 +1,4 @@
-// Version: 1.11
+// Version: 1.13
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { Settings, Play, RefreshCw, Trophy, Volume2, ArrowLeft } from 'lucide-react';
 
@@ -158,14 +158,19 @@ export default function App() {
   const tieTimerRef = useRef(null);
   const firstTapPlayerRef = useRef(null);
   const nextTurnTimerRef = useRef(null);
+  const speechTimerRef = useRef(null);
   const p1IntervalRef = useRef(null);
   const p2IntervalRef = useRef(null);
+  // 現在の待機がハンデによるものか（お手つきと区別する）
+  const p1HandicapRef = useRef(false);
+  const p2HandicapRef = useRef(false);
 
   // --- メニューに戻る ---
   const handleReturnToMenu = useCallback(() => {
     stopSpeech();
     clearTimeout(tieTimerRef.current);
     clearTimeout(nextTurnTimerRef.current);
+    clearTimeout(speechTimerRef.current);
     clearInterval(p1IntervalRef.current);
     clearInterval(p2IntervalRef.current);
     setGameState('menu');
@@ -498,6 +503,8 @@ export default function App() {
     firstTapPlayerRef.current = null;
     
     // --- ハンデ適用処理 ---
+    p1HandicapRef.current = settings.p1Handicap > 0;
+    p2HandicapRef.current = settings.p2Handicap > 0;
     if (settings.p1Handicap > 0) {
       setP1Penalty(true);
       setP1Message('ハンデ');
@@ -547,7 +554,7 @@ export default function App() {
     if (!wasPenaltySkip) {
         playSpeech(target);
     } else {
-        setTimeout(() => playSpeech(target), 500);
+        speechTimerRef.current = setTimeout(() => playSpeech(target), 500);
     }
   };
 
@@ -619,6 +626,7 @@ const handleCardTap = (player, cardId) => {
     } else {
       // --- おてつき時の処理 ---
       if (player === 1) {
+        p1HandicapRef.current = false;
         setP1Penalty(true);
         setP1Message('おてつき！');
         setP1PenaltyCount(PENALTY_SECONDS); // その場ですぐに5秒カウント開始
@@ -635,6 +643,7 @@ const handleCardTap = (player, cardId) => {
           });
         }, 1000);
       } else {
+        p2HandicapRef.current = false;
         setP2Penalty(true);
         setP2Message('おてつき！');
         setP2PenaltyCount(PENALTY_SECONDS);
@@ -652,9 +661,30 @@ const handleCardTap = (player, cardId) => {
         }, 1000);
       }
 
-      // 2人とも間違えた場合はペナルティなしで即座に次へ
-      const bothPenalized = (player === 1 && (p2Penalty || p2PenaltyCount > 0)) || 
-                            (player === 2 && (p1Penalty || p1PenaltyCount > 0));
+      const opponentWaiting = player === 1
+        ? (p2Penalty || p2PenaltyCount > 0)
+        : (p1Penalty || p1PenaltyCount > 0);
+      const opponentHandicapRef = player === 1 ? p2HandicapRef : p1HandicapRef;
+
+      // 相手がハンデ待機中なら、待機を解除してすぐ回答できるようにする
+      if (opponentWaiting && opponentHandicapRef.current) {
+        opponentHandicapRef.current = false;
+        if (player === 1) {
+          clearInterval(p2IntervalRef.current);
+          setP2Penalty(false);
+          setP2PenaltyCount(0);
+          setP2Message('');
+        } else {
+          clearInterval(p1IntervalRef.current);
+          setP1Penalty(false);
+          setP1PenaltyCount(0);
+          setP1Message('');
+        }
+        return;
+      }
+
+      // 2人ともお手つきした場合はペナルティなしで即座に次へ
+      const bothPenalized = opponentWaiting;
 
       if (bothPenalized) {
         clearTimeout(tieTimerRef.current);
@@ -671,7 +701,7 @@ const handleCardTap = (player, cardId) => {
         setP1Message('ドロー！');
         setP2Message('ドロー！');
 
-        setTimeout(() => {
+        nextTurnTimerRef.current = setTimeout(() => {
            setP1Message('');
            setP2Message('');
            if (gameState === 'playing') {
@@ -726,9 +756,9 @@ const handleCardTap = (player, cardId) => {
           {/* 右メニュー（設定・スタート） */}
           <div className="w-full lg:w-2/3 p-4 lg:p-12 flex flex-col justify-center bg-white relative">
             
-            {/* ▼ バージョン表記 (v1.11) ▼ */}
+            {/* ▼ バージョン表記 (v1.13) ▼ */}
             <div className="absolute bottom-2 right-4 text-xs font-bold text-gray-400 select-none">
-              v1.11
+              v1.13
             </div>
 
             <div className="mb-4 lg:mb-0">
