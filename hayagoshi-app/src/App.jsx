@@ -1,4 +1,4 @@
-// Version: 1.13
+// Version: 1.14
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { Settings, Play, RefreshCw, Trophy, Volume2, ArrowLeft } from 'lucide-react';
 
@@ -756,9 +756,9 @@ const handleCardTap = (player, cardId) => {
           {/* 右メニュー（設定・スタート） */}
           <div className="w-full lg:w-2/3 p-4 lg:p-12 flex flex-col justify-center bg-white relative">
             
-            {/* ▼ バージョン表記 (v1.13) ▼ */}
+            {/* ▼ バージョン表記 (v1.14) ▼ */}
             <div className="absolute bottom-2 right-4 text-xs font-bold text-gray-400 select-none">
-              v1.13
+              v1.14
             </div>
 
             <div className="mb-4 lg:mb-0">
